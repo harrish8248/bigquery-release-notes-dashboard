@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%25234285F4'%3E%3Cpath d='M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z'/%3E%3C/svg%3E">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <div class="logo-container">
+                    <svg class="bq-logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19.25 3H4.75C3.78 3 3 3.78 3 4.75V19.25C3 20.22 3.78 21 4.75 21H19.25C20.22 21 21 20.22 21 19.25V4.75C21 3.78 20.22 3 19.25 3Z" fill="url(#bq-gradient)" />
+                        <path d="M8.5 17H6.5V11H8.5V17ZM13 17H11V7H13V17ZM17.5 17H15.5V13H17.5V17Z" fill="white" />
+                        <defs>
+                            <linearGradient id="bq-gradient" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#4285F4" />
+                                <stop offset="1" stop-color="#1A73E8" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <span class="logo-badge">GCP</span>
+                </div>
+                <div class="header-text">
+                    <h1>BigQuery Release Notes</h1>
+                    <p>Track updates, filter topics, and share releases instantly</p>
+                </div>
+            </div>
+            
+            <div class="header-actions">
+                <div class="status-indicator">
+                    <span class="pulse-dot"></span>
+                    <span id="last-updated">Last checked: Just now</span>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i class="fa-solid fa-arrows-rotate spinner-icon"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Side: Filters and Feed -->
+            <section class="feed-section">
+                <!-- Search and Filters panel -->
+                <div class="controls-panel">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="search-input" placeholder="Search updates (e.g., 'Gemini', 'UDF', 'index')...">
+                        <button id="clear-search-btn" class="clear-btn" style="display: none;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <span class="filter-label">Categories:</span>
+                        <div class="filter-tags" id="category-filters">
+                            <button class="filter-tag active" data-category="all">All</button>
+                            <button class="filter-tag" data-category="feature">
+                                <span class="tag-dot dot-feature"></span>Features
+                            </button>
+                            <button class="filter-tag" data-category="change">
+                                <span class="tag-dot dot-change"></span>Changes
+                            </button>
+                            <button class="filter-tag" data-category="issue">
+                                <span class="tag-dot dot-issue"></span>Issues
+                            </button>
+                            <button class="filter-tag" data-category="announcement">
+                                <span class="tag-dot dot-announcement"></span>Announcements
+                            </button>
+                            <button class="filter-tag" data-category="breaking">
+                                <span class="tag-dot dot-breaking"></span>Breaking
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feed list container -->
+                <div class="feed-container">
+                    <div id="loading-state" class="feed-state">
+                        <div class="loader">
+                            <svg viewBox="0 0 50 50">
+                                <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+                            </svg>
+                        </div>
+                        <h3>Fetching BigQuery Release Notes</h3>
+                        <p>Connecting to Google Cloud feed...</p>
+                    </div>
+
+                    <div id="error-state" class="feed-state" style="display: none;">
+                        <div class="error-icon">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <h3>Failed to retrieve feed</h3>
+                        <p id="error-message">Unknown error occurred</p>
+                        <button id="retry-btn" class="btn btn-secondary mt-4">
+                            <i class="fa-solid fa-arrows-rotate"></i> Retry
+                        </button>
+                    </div>
+
+                    <div id="empty-state" class="feed-state" style="display: none;">
+                        <div class="empty-icon">
+                            <i class="fa-solid fa-folder-open"></i>
+                        </div>
+                        <h3>No matches found</h3>
+                        <p>Try refining your search terms or choosing a different category filter.</p>
+                        <button id="reset-filters-btn" class="btn btn-secondary mt-4">Clear Filters</button>
+                    </div>
+
+                    <div id="notes-list" class="notes-list" style="display: none;">
+                        <!-- Cards injected dynamically via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Tweet Builder Panel -->
+            <section class="tweet-section">
+                <div class="sticky-panel">
+                    <div class="panel-header">
+                        <h2><i class="fa-brands fa-x-twitter"></i> Tweet Composer</h2>
+                        <span class="panel-subtitle">Share selected updates to your network</span>
+                    </div>
+                    
+                    <div class="panel-body">
+                        <!-- Empty Composer State -->
+                        <div id="tweet-empty-state" class="composer-empty">
+                            <div class="composer-empty-graphic">
+                                <svg width="120" height="120" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <circle cx="12" cy="12" r="11" stroke="#334155" stroke-width="2" stroke-dasharray="4 4" />
+                                    <path d="M8 12H16M12 8V16" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </div>
+                            <h3>No Update Selected</h3>
+                            <p>Click on any release note card on the left or click its checkbox to load it here and compose a tweet.</p>
+                        </div>
+
+                        <!-- Active Composer State -->
+                        <div id="tweet-active-state" class="composer-active" style="display: none;">
+                            <div class="composer-card-header">
+                                <span class="selected-badge">Selected Update</span>
+                                <button id="deselect-btn" class="btn-icon-close" title="Deselect">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            <!-- Tweet Editor -->
+                            <div class="editor-container">
+                                <label for="tweet-textarea">Compose Draft:</label>
+                                <textarea id="tweet-textarea" rows="5" maxlength="400" placeholder="What's happening?"></textarea>
+                                
+                                <div class="editor-footer">
+                                    <span class="helper-text">You can edit this draft before tweeting</span>
+                                    <div class="char-count-container">
+                                        <span id="char-counter">0</span>/280
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Link info (Twitter automatically previews this, but we append it or display it) -->
+                            <div class="attachment-preview">
+                                <div class="attachment-icon">
+                                    <i class="fa-solid fa-link"></i>
+                                </div>
+                                <div class="attachment-details">
+                                    <span class="attachment-title">BigQuery Release Notes Source</span>
+                                    <a id="tweet-link-preview" href="#" target="_blank" class="attachment-url">https://docs.cloud.google.com/...</a>
+                                </div>
+                            </div>
+
+                            <!-- X/Twitter style post Preview -->
+                            <div class="x-preview-container">
+                                <div class="x-preview-header">
+                                    <span class="x-preview-label">Live Preview on X</span>
+                                </div>
+                                <div class="x-post">
+                                    <div class="x-avatar">
+                                        <i class="fa-solid fa-user-astronaut"></i>
+                                    </div>
+                                    <div class="x-post-content">
+                                        <div class="x-user-info">
+                                            <span class="x-name">You</span>
+                                            <span class="x-handle">@username</span>
+                                            <span class="x-dot">·</span>
+                                            <span class="x-time">now</span>
+                                        </div>
+                                        <div id="x-post-text" class="x-text">
+                                            <!-- Pre-filled dynamically -->
+                                        </div>
+                                        <div class="x-card-preview">
+                                            <div class="x-card-meta">
+                                                <span class="x-card-domain">docs.cloud.google.com</span>
+                                                <span class="x-card-title">BigQuery - Release notes</span>
+                                                <span class="x-card-desc">Google Cloud Platform BigQuery release notes and updates.</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Composer Actions -->
+                            <div class="composer-actions">
+                                <button id="copy-tweet-btn" class="btn btn-secondary">
+                                    <i class="fa-regular fa-copy"></i> Copy Text
+                                </button>
+                                <button id="submit-tweet-btn" class="btn btn-x">
+                                    <i class="fa-brands fa-x-twitter"></i> Post to X
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <!-- Toast Notification -->
+        <div id="toast" class="toast">
+            <i class="fa-solid fa-check"></i>
+            <span id="toast-message">Copied to clipboard!</span>
+        </div>
+    </div>
+
+    <!-- Script file -->
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
